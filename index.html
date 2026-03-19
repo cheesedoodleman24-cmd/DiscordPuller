@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DiscordPuller Omni-V6</title>
+    <style>
+        :root {
+            --bg: #0a0a0c;
+            --panel: #16161a;
+            --accent: #5865f2;
+            --accent-glow: rgba(88, 101, 242, 0.3);
+            --text: #f1f5f9;
+            --text-dim: #94a3b8;
+            --border: #26262e;
+            --success: #22c55e;
+            --error: #ef4444;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(88, 101, 242, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(168, 85, 247, 0.1) 0px, transparent 50%);
+        }
+
+        .omni-card {
+            width: 90%;
+            max-width: 600px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 40px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(10px);
+        }
+
+        .header { text-align: center; margin-bottom: 30px; }
+        .header h1 { font-size: 32px; font-weight: 800; margin: 0; letter-spacing: -1px; }
+        .header p { color: var(--text-dim); font-size: 14px; margin-top: 8px; }
+
+        .search-area {
+            display: flex;
+            background: rgba(0,0,0,0.3);
+            padding: 8px;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            margin-bottom: 25px;
+            transition: 0.3s;
+        }
+        .search-area:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-glow); }
+
+        input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            padding: 12px 16px;
+            color: white;
+            outline: none;
+            font-size: 16px;
+        }
+
+        .pull-btn {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 12px 28px;
+            border-radius: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .pull-btn:hover { transform: translateY(-2px); filter: brightness(1.1); }
+        .pull-btn:active { transform: translateY(0); }
+
+        /* Multi-Stage Log */
+        .stage-container {
+            background: #000;
+            border-radius: 12px;
+            padding: 15px;
+            font-family: 'Consolas', monospace;
+            font-size: 12px;
+            margin-bottom: 25px;
+            border: 1px solid #1e1e26;
+            max-height: 120px;
+            overflow-y: auto;
+        }
+        .stage-line { margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+        .dot { width: 6px; height: 6px; border-radius: 50%; background: #444; }
+        .dot.active { background: var(--success); box-shadow: 0 0 8px var(--success); }
+        .dot.fail { background: var(--error); }
+
+        /* Data Display */
+        .data-layout { display: none; grid-template-columns: 1fr 1fr; gap: 20px; animation: slideUp 0.5s ease-out; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .data-box { background: rgba(255,255,255,0.03); border-radius: 16px; padding: 20px; border: 1px solid var(--border); }
+        .data-box h3 { font-size: 12px; text-transform: uppercase; color: var(--accent); margin-bottom: 15px; letter-spacing: 1px; }
+
+        .list { display: flex; flex-direction: column; gap: 8px; max-height: 250px; overflow-y: auto; }
+        .list-item { 
+            font-size: 13px; 
+            padding: 10px; 
+            background: rgba(255,255,255,0.05); 
+            border-radius: 8px; 
+            display: flex; 
+            align-items: center; 
+            gap: 10px;
+        }
+
+        .badge-cat { font-size: 9px; background: var(--accent); padding: 2px 6px; border-radius: 4px; color: white; font-weight: 800; }
+        
+        #guild-meta { text-align: center; margin-bottom: 20px; display: none; }
+        #guild-icon { width: 80px; height: 80px; border-radius: 24px; border: 4px solid var(--panel); margin-bottom: 10px; }
+
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="omni-card">
+    <div class="header">
+        <h1>DiscordPuller <span style="color:var(--accent)">V6</span></h1>
+        <p>Advanced Educational Metadata Extraction</p>
+    </div>
+
+    <div class="search-area">
+        <input type="text" id="invite-input" placeholder="Paste link or code (e.g. minecraft)">
+        <button class="pull-btn" onclick="omniPull()">PULL</button>
+    </div>
+
+    <div class="stage-container" id="console">
+        <div class="stage-line"><div class="dot" id="d1"></div> Initializing logic kernels...</div>
+    </div>
+
+    <div id="guild-meta">
+        <img id="guild-icon" src="" alt="">
+        <h2 id="guild-name" style="margin:0"></h2>
+        <p id="guild-sub" style="font-size:12px; color:var(--text-dim)"></p>
+    </div>
+
+    <div class="data-layout" id="results">
+        <div class="data-box">
+            <h3>Structure / Channels</h3>
+            <div id="chan-list" class="list"></div>
+        </div>
+        <div class="data-box">
+            <h3>Presence / Users</h3>
+            <div id="user-list" class="list"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const log = (msg, id, status) => {
+        const con = document.getElementById('console');
+        const dot = document.getElementById(id);
+        if(dot) dot.className = `dot ${status}`;
+        con.innerHTML += `<div class="stage-line">${msg}</div>`;
+        con.scrollTop = con.scrollHeight;
+    };
+
+    async function omniPull() {
+        const input = document.getElementById('invite-input').value.trim();
+        const code = input.split('/').pop().split('?')[0];
+        if(!code) return;
+
+        // Reset UI
+        document.getElementById('console').innerHTML = '';
+        document.getElementById('results').style.display = 'none';
+        document.getElementById('guild-meta').style.display = 'none';
+        
+        try {
+            // STAGE 1: Invite Metadata (The "Direct" Look)
+            log("Stage 1: Attempting Invite API extraction...", "d1", "active");
+            const proxy = "https://api.allorigins.win/get?url=";
+            const invUrl = encodeURIComponent(`https://discord.com/api/v10/invites/${code}?with_counts=true&with_expiration=true`);
+            
+            const invReq = await fetch(proxy + invUrl);
+            const invWrap = await invReq.json();
+            const invData = JSON.parse(invWrap.contents);
+
+            if(!invData.guild) throw new Error("Invite Link invalid or server non-existent.");
+
+            // Display Identity immediately
+            document.getElementById('guild-meta').style.display = 'block';
+            document.getElementById('guild-name').innerText = invData.guild.name;
+            document.getElementById('guild-sub').innerText = `${invData.approximate_member_count.toLocaleString()} members • ${invData.approximate_presence_count.toLocaleString()} online`;
+            document.getElementById('guild-icon').src = `https://cdn.discordapp.com/icons/${invData.guild.id}/${invData.guild.icon}.png`;
+
+            const chanList = document.getElementById('chan-list');
+            const userList = document.getElementById('user-list');
+            chanList.innerHTML = ''; 
+            userList.innerHTML = '';
+
+            // STAGE 2: Landing Channel (Invite API usually reveals the destination channel)
+            if(invData.channel) {
+                log(`Stage 2: Success. Destination channel identified: #${invData.channel.name}`, "d2", "active");
+                chanList.innerHTML += `<div class="list-item"><span class="badge-cat">LANDING</span> #${invData.channel.name}</div>`;
+            }
+
+            // STAGE 3: Widget Deep Scan
+            log("Stage 3: Probing Server Widget for full list...", "d3", "active");
+            const widgetUrl = encodeURIComponent(`https://discord.com/api/guilds/${invData.guild.id}/widget.json`);
+            const widgetReq = await fetch(proxy + widgetUrl);
+            const widgetWrap = await widgetReq.json();
+            const widgetData = JSON.parse(widgetWrap.contents);
+
+            if(widgetData.code === 50004) {
+                log("Stage 3 Refused: Widget is DISABLED in server settings.", "d3", "fail");
+            } else {
+                log(`Stage 3 Success: ${widgetData.channels.length} channels extracted.`, "d3", "active");
+                widgetData.channels.forEach(c => {
+                    chanList.innerHTML += `<div class="list-item"># ${c.name}</div>`;
+                });
+                widgetData.members.forEach(m => {
+                    userList.innerHTML += `<div class="list-item"><img src="${m.avatar_url}" class="avatar" style="width:20px;border-radius:50%"> ${m.username}</div>`;
+                });
+            }
+
+            // STAGE 4: Dictionary Failsafe (If Widget failed)
+            if(chanList.innerHTML === "" || !widgetData.channels) {
+                log("Stage 4: Failsafe triggered. Checking OpenGraph Meta tags...", "d4", "active");
+                // OpenGraph often contains descriptions like "Join 20 channels on X" - we attempt to scrape the HTML preview
+                const htmlReq = await fetch(proxy + encodeURIComponent(`https://discord.com/invite/${code}`));
+                const htmlWrap = await htmlReq.json();
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(htmlWrap.contents, 'text/html');
+                const metaDesc = doc.querySelector('meta[property="og:description"]')?.content;
+                
+                if(metaDesc) {
+                    log("Stage 4 Success: Metadata keywords extracted.");
+                    chanList.innerHTML += `<div class="list-item" style="color:var(--text-dim); font-style:italic">Meta Description:<br>${metaDesc}</div>`;
+                } else {
+                    log("Stage 4 Failed: No public metadata exposed.", "d4", "fail");
+                    chanList.innerHTML = `<div class="list-item" style="color:var(--error)">All channel data is private.</div>`;
+                }
+            }
+
+            document.getElementById('results').style.display = 'grid';
+
+        } catch (e) {
+            log(`FATAL ERROR: ${e.message}`, "d1", "fail");
+        }
+    }
+</script>
+
+</body>
+</html>
